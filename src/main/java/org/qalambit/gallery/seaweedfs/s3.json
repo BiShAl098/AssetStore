@@ -1,0 +1,11 @@
+{
+  "identities": [
+    {
+      "name": "gallery",
+      "credentials": [
+        { "accessKey": "galleryaccess", "secretKey": "gallerysecret123" }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}
