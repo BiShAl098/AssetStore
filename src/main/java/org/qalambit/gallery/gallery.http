@@ -22,3 +22,58 @@ Content-Type: application/json
 ### Who am I
 GET http://localhost:8080/api/users/me
 Authorization: Bearer {{token}}
+
+
+
+### Upload model
+POST http://localhost:8080/api/models?tags=dragon&tags=fantasy
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="title"
+
+My second model
+--WebAppBoundary
+Content-Disposition: form-data; name="visibility"
+
+PUBLIC
+--WebAppBoundary
+Content-Disposition: form-data; name="file"; filename="CarConcept.glb"
+Content-Type: model/gltf-binary
+
+< /home/bishal/Documents/CarConcept.glb
+--WebAppBoundary--
+
+
+### Public list (no token)
+GET http://localhost:8080/api/models?page=0&size=5
+
+### One model
+GET http://localhost:8080/api/models/1
+
+
+
+GET http://localhost:8080/api/models/mine
+Authorization: Bearer{{token}}
+
+### My models
+GET http://localhost:8080/api/models/mine
+Authorization: Bearer {{token}}
+
+### Make it public
+PATCH http://localhost:8080/api/models/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "visibility": "PUBLIC" }
+
+### Delete
+DELETE http://localhost:8080/api/models/2
+Authorization: Bearer {{token}}
+
+### QUERY
+GET http://localhost:8080/api/models?tags=dragon
+
+###Query
+GET  http://localhost:8080/api/models?tags=dragon,fantasy&q=sculpt
