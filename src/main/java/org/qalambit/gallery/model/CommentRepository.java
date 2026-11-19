@@ -1,0 +1,13 @@
+package org.qalambit.gallery.model;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface CommentRepoitory extends JpaRepository<Comment, Long> {
+    @EntityGraph(attributePaths = "author")
+    Page<Comment> findByModelId(Long modelId, Pageable pageable);
+}
+
+
