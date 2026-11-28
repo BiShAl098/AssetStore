@@ -8,6 +8,16 @@ Content-Type: application/json
   "password": "password123"
 }
 
+### Register
+POST http://localhost:8080/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "harry",
+  "email": "nigo@example.com",
+  "password": "password123"
+}
+
 ### Login (saves the token automatically)
 POST http://localhost:8080/api/auth/login
 Content-Type: application/json
@@ -16,13 +26,23 @@ Content-Type: application/json
   "username": "bishal",
   "password": "password123"
 }
-
 > {% client.global.set("token", response.body.token); %}
 
 ### Who am I
 GET http://localhost:8080/api/users/me
 Authorization: Bearer {{token}}
 
+### As a normal user: should be 403 JSON
+DELETE http://localhost:8080/api/admin/models/1
+Authorization: Bearer {{userToken}}
+
+### As admin: should be 204, and the files disappear from the bucket
+DELETE http://localhost:8080/api/admin/models/1
+Authorization: Bearer {{token}}
+
+### Admin deleting someone's comment (existing endpoint)
+DELETE http://localhost:8080/api/comments/2
+Authorization: Bearer {{token}}
 
 
 ### Upload model
@@ -77,3 +97,66 @@ GET http://localhost:8080/api/models?tags=dragon
 
 ###Query
 GET  http://localhost:8080/api/models?tags=dragon,fantasy&q=sculpt
+
+### Add a comment
+POST http://localhost:8080/api/models/3/comments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "content": "Love Crazy One!" }
+
+### List (no token needed for public models)
+GET http://localhost:8080/api/models/1/comments
+
+### Delete
+DELETE http://localhost:8080/api/comments/1
+Authorization: Bearer {{token}}
+
+### Like
+PUT http://localhost:8080/api/models/1/like
+Authorization: Bearer {{token}}
+
+### Unlike
+DELETE http://localhost:8080/api/models/1/like
+Authorization: Bearer {{token}}
+
+
+### Public profile (no token)
+GET http://localhost:8080/api/users/harry
+
+### Their models
+GET http://localhost:8080/api/users/bishal/models
+
+### Same, with your token (should include your private ones)
+GET http://localhost:8080/api/users/bishal/models
+Authorization: Bearer {{token}}
+
+### Edit bio
+PATCH http://localhost:8080/api/users/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "bio": "3D artist and backend dev" }
+
+
+### Validation (short password) -> 400 with fieldErrors
+POST http://localhost:8080/api/auth/register
+Content-Type: application/json
+
+{ "username": "abc", "email": "bad", "password": "123" }
+
+### Bad sort -> 400, not 500
+GET http://localhost:8080/api/models?sort=foo
+
+### Missing model -> 404 JSON
+GET http://localhost:8080/api/models/999999
+
+### Unknown path -> 404 JSON (with a token, since unknown paths need authentication)
+GET http://localhost:8080/api/nope
+Authorization: Bearer {{token}}
+
+### Broken JSON -> 400
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{ "username":

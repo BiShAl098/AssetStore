@@ -1,0 +1,46 @@
+### Register 1
+POST http://localhost:8080/api/auth/register
+Content-Type: application/json
+
+{ "username": "rltest1", "email": "rltest1@example.com", "password": "password123" }
+
+### Register 2
+POST http://localhost:8080/api/auth/register
+Content-Type: application/json
+
+{ "username": "rltest2", "email": "rltest2@example.com", "password": "password123" }
+
+### Register 3
+POST http://localhost:8080/api/auth/register
+Content-Type: application/json
+
+{ "username": "rltest3", "email": "rltest3@example.com", "password": "password123" }
+
+### Register 4
+POST http://localhost:8080/api/auth/register
+Content-Type: application/json
+
+{ "username": "rltest4", "email": "rltest4@example.com", "password": "password123" }
+
+### Register 5
+POST http://localhost:8080/api/auth/register
+Content-Type: application/json
+
+{ "username": "rltest5", "email": "rltest5@example.com", "password": "password123" }
+
+### Register 6 (should be blocked)
+POST http://localhost:8080/api/auth/register
+Content-Type: application/json
+
+{ "username": "rltest6", "email": "rltest6@example.com", "password": "password123" }
+
+
+### Allowed
+GET http://localhost:8080/api/models?sort=title,asc
+
+### Rejected -> 400 with the allowed list
+GET http://localhost:8080/api/models?sort=password
+
+### Search is not cached; check Redis after it
+GET http://localhost:8080/api/models?q=dragon
+

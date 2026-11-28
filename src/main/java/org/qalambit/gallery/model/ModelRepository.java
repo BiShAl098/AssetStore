@@ -12,7 +12,7 @@ import java.util.Collection;
 
 public interface ModelRepository extends JpaRepository<Model, Long> {
 
-
+    @EntityGraph(attributePaths = "owner")
     Page<Model> findByOwnerIdAndVisibility(Long ownerId, Visibility visibility, Pageable pageable);
 
     @EntityGraph(attributePaths = "owner")

@@ -2,10 +2,7 @@ package org.qalambit.gallery.user;
 
 import lombok.RequiredArgsConstructor;
 import org.qalambit.gallery.security.service.JwtService;
-import org.qalambit.gallery.user.dto.AuthResponse;
-import org.qalambit.gallery.user.dto.LoginRequest;
-import org.qalambit.gallery.user.dto.RegisterRequest;
-import org.qalambit.gallery.user.dto.UserResponse;
+import org.qalambit.gallery.user.dto.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -25,6 +22,10 @@ public class UserService {
 
     @Transactional
     public UserResponse register(RegisterRequest request) {
+        if (request.username().equalsIgnoreCase("me")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Username not allowed");
+        }
+
         if (userRepository.existsByUsername(request.username())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already taken");
         }
@@ -38,7 +39,7 @@ public class UserService {
         user.setPasswordHash(passwordEncoder.encode(request.password()));
 
         User saved = userRepository.save(user);
-        return new UserResponse( saved.getId(), saved.getUsername(), saved.getEmail(), saved.getRole());
+        return new UserResponse( saved.getId(), saved.getUsername(), saved.getEmail(), saved.getRole(),saved.getBio());
     }
 
 
@@ -57,7 +58,22 @@ public class UserService {
     }
 
     private UserResponse toResponse(User u) {
-        return new UserResponse(u.getId(), u.getUsername(), u.getEmail(), u.getRole());
+        return new UserResponse(u.getId(), u.getUsername(), u.getEmail(), u.getRole(),u.getBio());
+    }
+
+    @Transactional(readOnly = true)
+    public PublicUserResponse getPublicProfile(String username) {
+        User u = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        return new PublicUserResponse(u.getId(), u.getUsername(), u.getBio(), u.getCreatedAt());
+    }
+
+    @Transactional
+    public UserResponse updateProfile(Long userId, UpdateProfileRequest req) {
+        User u = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        if (req.bio() != null) u.setBio(req.bio().trim());
+        return toResponse(u);
     }
 
 }

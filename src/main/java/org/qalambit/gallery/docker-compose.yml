@@ -18,6 +18,7 @@ services:
     ports:
       - "6379:6379"
 
+
   seaweedfs:
     image: chrislusf/seaweedfs
     container_name: gallery-seaweedfs

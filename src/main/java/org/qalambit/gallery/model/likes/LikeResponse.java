@@ -1,4 +1,5 @@
 package org.qalambit.gallery.model.likes;
 
-public record LikeResponse() {
+public record LikeResponse(boolean liked, long likeCount ) {
+
 }

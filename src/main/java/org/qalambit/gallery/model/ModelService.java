@@ -4,9 +4,12 @@ import lombok.RequiredArgsConstructor;
 import org.qalambit.gallery.model.dto.ModelDetailResponse;
 import org.qalambit.gallery.model.dto.ModelSummaryResponse;
 import org.qalambit.gallery.model.dto.UpdateModelRequest;
+import org.qalambit.gallery.model.likes.LikeRepository;
 import org.qalambit.gallery.storage.StorageService;
 import org.qalambit.gallery.user.User;
 import org.qalambit.gallery.user.UserRepository;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -33,8 +36,10 @@ public class ModelService {
     private final UserRepository userRepository;
     private final StorageService storageService;
     private final TagRepository tagRepository;
+    private final LikeRepository likeRepository;
 
     @Transactional
+    @CacheEvict(value = "publicModels", allEntries = true)
     public ModelDetailResponse create(Long ownerId, String title, String description,
                                       Visibility visibility, MultipartFile file,
                                       MultipartFile thumbnail, List<String> tags) throws IOException {
@@ -79,17 +84,22 @@ public class ModelService {
                 tagNames(m));
     }
 
-    private ModelSummaryResponse toSummary(Model m) {
+    private ModelSummaryResponse toSummary(Model m, long likeCount) {
         return new ModelSummaryResponse(
                 m.getId(), m.getTitle(), toUrl(m.getThumbnailKey()),
                 m.getVisibility(), m.getOwner().getUsername(), m.getCreatedAt(),
-                tagNames(m));
+                tagNames(m), likeCount);
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(value = "publicModels",
+            condition = "#q == null or #q.isBlank()",
+            key = "(#q ?: '') + '|' + (#tags?.toString() ?: '') + '|' + #pageable")
     public Page<ModelSummaryResponse> listPublic(String q, List<String> tags, Pageable pageable) {
         String query = q == null ? "" : q.trim();
-
+        if (query.length() > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search text too long");
+        }
         Set<String> clean = tags == null ? Set.of() : tags.stream()
                 .filter(Objects::nonNull)
                 .map(s -> s.trim().toLowerCase())
@@ -101,9 +111,8 @@ public class ModelService {
 
         // empty IN lists can be fragile, so pass a dummy value when no tags are selected
         Collection<String> tagParam = clean.isEmpty() ? List.of("") : clean;
+        return toSummaries(modelRepository.search(Visibility.PUBLIC, query, tagParam, clean.size(), pageable));
 
-        return modelRepository.search(Visibility.PUBLIC, query, tagParam, clean.size(), pageable)
-                .map(this::toSummary);
     }
 
     @Transactional(readOnly = true)
@@ -128,9 +137,10 @@ public class ModelService {
 
     @Transactional(readOnly = true)
     public Page<ModelSummaryResponse> listMine(Long ownerId, Pageable pageable) {
-        return modelRepository.findByOwnerId(ownerId, pageable).map(this::toSummary);
+        return toSummaries(modelRepository.findByOwnerId(ownerId, pageable));
     }
 
+    @CacheEvict(value = "publicModels", allEntries = true)
     @Transactional
     public ModelDetailResponse update(Long id, Long userId, UpdateModelRequest req) {
         Model m = getOwned(id, userId);
@@ -142,13 +152,24 @@ public class ModelService {
     }
 
     @Transactional
+    @CacheEvict(value = "publicModels", allEntries = true)
     public void delete(Long id, Long userId) {
-        Model m = getOwned(id, userId);
+        removeWithFiles(getOwned(id, userId));
+    }
+
+    @Transactional
+    @CacheEvict(value = "publicModels", allEntries = true)
+    public void adminDelete(Long id) {
+        Model m = modelRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Model not found"));
+        removeWithFiles(m);
+    }
+
+    private void removeWithFiles(Model m) {
         String fileKey = m.getFileKey();
         String thumbKey = m.getThumbnailKey();
         modelRepository.delete(m);
 
-        // delete files only after the DB commit succeeded
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
@@ -203,6 +224,23 @@ public class ModelService {
         return m.getTags().stream().map(Tag::getName).sorted().toList();
     }
 
+    private Page<ModelSummaryResponse> toSummaries(Page<Model> page) {
+        List<Long> ids = page.getContent().stream().map(Model::getId).toList();
 
+        Map<Long, Long> counts = ids.isEmpty() ? Map.of() :
+                likeRepository.countForModels(ids).stream()
+                        .collect(Collectors.toMap(r -> (Long) r[0], r -> (Long) r[1]));
+
+        return page.map(m -> toSummary(m, counts.getOrDefault(m.getId(), 0L)));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ModelSummaryResponse> listByOwner(Long ownerId, Long viewerId, Pageable pageable) {
+        boolean self = ownerId.equals(viewerId);
+        Page<Model> page = self
+                ? modelRepository.findByOwnerId(ownerId, pageable)
+                : modelRepository.findByOwnerIdAndVisibility(ownerId, Visibility.PUBLIC, pageable);
+        return toSummaries(page);
+    }
 
 }
